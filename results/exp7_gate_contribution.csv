@@ -1,0 +1,9 @@
+attack_type,gate_category,count,percentage,total_attacks
+CAI,velocity_only,0,0.0,120
+CAI,mahalanobis_only,73,60.833333333333336,120
+CAI,both,47,39.166666666666664,120
+CAI,neither,0,0.0,120
+STDI,velocity_only,0,0.0,120
+STDI,mahalanobis_only,102,85.0,120
+STDI,both,18,15.0,120
+STDI,neither,0,0.0,120
