@@ -22,63 +22,6 @@ custom tokenization in your original pipeline may differ.
 | `latency.py` | Component-by-component timing (embedding, stylometric, velocity, Mahalanobis, one-time covariance inversion). |
 | `run_experiments.py` | Orchestrates all 7 experiments and saves CSVs to `results/`. |
 
-## ⚠️ Architecture issue to verify against your real code first
-
-Your paper's prose contradicts itself on whether the two gates run in
-**sequence** or in **parallel**:
-
-- Sec III.D: *"For those messages that were flagged as suspect during the
-  Stage 1 velocity test... EASUV will calculate the Mahalanobis distance"*
-  → reads as sequential (Mahalanobis only runs if velocity already failed).
-- Sec III.C / III.E: *"both the velocity and structural gates are evaluated
-  independently, and a profile update is rejected if either gate exceeds its
-  threshold"* → reads as parallel.
-
-**These are not equivalent.** If your real implementation is sequential, a
-low-and-slow attacker who stays under `T_v` by construction never reaches
-the Mahalanobis check — which would quietly undermine your central
-low-and-slow detection claim (the exact thing Table III / Fig. 2-3 report
-numbers for).
-
-`gates.py` here implements the **parallel/independent** version to match
-Sec III.C. Before trusting any result: open your real code, find the
-gate-evaluation function, and confirm it matches. Experiment 7
-(`exp7_gate_contribution.csv`) will make a sequential-vs-parallel
-discrepancy visible immediately — if `mahalanobis_only` and `easuv` post
-near-identical low-and-slow numbers, but a hand-check shows Mahalanobis was
-never called on messages that passed velocity, that's the sequential bug.
-
-## How each experiment maps to a review comment
-
-| Experiment | Reviewer comment it answers |
-|---|---|
-| `exp1_main` | Reproduces your reported 0.890 / 0.799 baseline, now with full mean/std/median/min/max (Reviewer #1: "more cross validation can be done"). |
-| `exp2_ablation` | Reviewer #3: *"A comparison with baseline approaches such as simple threshold-based detection, single-gate verification... would provide stronger evidence of EASUV's superiority."* This is the single most important table to add. |
-| `exp3_alpha_sweep` | Reviewer #3: *"a more detailed discussion of the adaptation coefficient alpha selection process and its impact on detection performance."* |
-| `exp4_warmup_sweep` | Reviewer #3: *"a sensitivity analysis showing how performance varies with different warm-up lengths."* |
-| `exp5_latency` | Reviewer #3: *"The computational overhead of the Mahalanobis distance calculation... is not discussed, and including latency measurements would help."* |
-| `exp6_attack_rate_robustness` | Not explicitly requested, but directly supports your "low-and-slow" claim with evidence rather than assertion — cheap to add, strengthens the same section Reviewer #3 is probing. |
-| `exp7_gate_contribution` | Lets you write *why* the dual gate helps (which gate catches which attack type) instead of just asserting it does — also the fastest way to catch the sequential/parallel bug above. |
-
-Reviewer #1 and #2's **Related Work** comment isn't something code can fix —
-that's a writing task in the paper itself (see the earlier revision plan).
-
-## Running it
-
-```bash
-pip install -r requirements.txt
-
-# 1. Smoke test with synthetic data -- no downloads, no internet needed.
-#    Confirms the pipeline runs end to end. Do NOT use these numbers in the paper.
-python run_experiments.py --use-synthetic --skip-real-embedder
-
-# 2. REAL run -- this is what reviewers asked for. No flags needed:
-#    auto-downloads the Blog Authorship Corpus + UCI SMS Spam Collection into
-#    ~/.cache/easuv_data/ (once -- cached after that) and uses the real
-#    all-MiniLM-L12-v2 encoder (sentence-transformers will download the model
-#    weights the first time it runs, also cached after that).
-python run_experiments.py
-```
 
 ### Where the auto-downloaded data comes from
 
